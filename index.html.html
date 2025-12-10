@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lucky Learning — Lakshmi</title>
+  <meta name="theme-color" content="#f7a8b8" />
+  <style>
+    :root{--bg:#fffaf6;--card:#fff;--accent:#f77f9b;--muted:#6b6b6b;--glass: rgba(255,255,255,0.6)}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:linear-gradient(180deg,#fffaf6 0%, #fff 100%);color:#222;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:24px}
+    .app{width:100%;max-width:760px}
+    header{display:flex;align-items:center;gap:12px}
+    .logo{width:64px;height:64px;border-radius:12px;display:grid;place-items:center;background:var(--accent);color:white;font-weight:700;font-size:20px;box-shadow:0 6px 18px rgba(247,127,155,.18)}
+    h1{margin:0;font-size:24px}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+    .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 6px 18px rgba(20,20,20,0.06);margin-bottom:12px}
+    .words{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .word-card{padding:12px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.8),var(--glass));min-height:140px;display:flex;flex-direction:column;justify-content:space-between}
+    .word{font-size:18px;font-weight:700}
+    .pos{font-size:12px;color:var(--muted)}
+    .def{margin-top:6px;color:#333;font-size:14px}
+    .example{margin-top:8px;font-size:13px;color:var(--muted)}
+    .controls{display:flex;gap:8px;align-items:center}
+    button{background:var(--accent);color:white;border:0;padding:8px 12px;border-radius:10px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(0,0,0,0.06)}
+    .small{padding:6px 8px;font-size:13px}
+    .meta{display:flex;gap:12px;align-items:center}
+    .muted{color:var(--muted);font-size:13px}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    .row{display:flex;gap:10px;align-items:center}
+    .badge{background:rgba(0,0,0,0.06);padding:6px 8px;border-radius:999px;font-size:13px}
+    .kv{font-weight:600}
+    .settings{display:flex;gap:8px;align-items:center}
+    .search{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.06)}
+    @media (max-width:420px){.words{grid-template-columns:repeat(1,1fr)}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="logo">LL</div>
+          <div>
+            <h1>Lucky Learning</h1>
+            <p class="lead">A tiny daily gift for Lakshmi — 5 new words every day. Install to home screen on Android.</p>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="badge" id="dateBadge"></div>
+          <div class="badge" id="progressBadge">0/5 learned</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="muted">Today's words</div>
+          <div class="kv" id="dayLabel"></div>
+        </div>
+        <div class="controls">
+          <button class="small" id="quizBtn">Quick quiz</button>
+          <button class="small ghost" id="reviewBtn">Review</button>
+          <button class="small" id="resetBtn">Reset progress</button>
+        </div>
+      </div>
+
+      <div class="words" id="wordsGrid"></div>
+    </section>
+
+    <section class="card" id="extras">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div class="muted">Extras</div>
+        <div class="settings">
+          <input id="nameInput" class="search" style="width:160px" placeholder="Sister's name" />
+          <button class="small ghost" id="saveName">Save</button>
+        </div>
+      </div>
+      <p class="muted">Tips: Tap the browser menu → Add to Home screen on Android to install the app. Works offline once installed.</p>
+    </section>
+
+    <footer>
+      Made with ❤️ — open-source. Want an APK later? I can guide you.
+    </footer>
+  </div>
+
+  <script>
+    // ---------- Built-in wordbank (short sample). You can extend this array or replace with your own list. ----------
+    const WORD_BANK = [
+      {w:'abate', pos:'verb', d:'to become less intense or widespread', ex:'The storm finally abated after three hours.'},
+      {w:'benevolent', pos:'adj', d:'well meaning and kindly', ex:'She was a benevolent donor to the hospital.'},
+      {w:'candid', pos:'adj', d:'truthful and straightforward', ex:'He gave a candid interview about the mistake.'},
+      {w:'daunt', pos:'verb', d:'make (someone) feel intimidated', ex:'The steep hill did not daunt her.'},
+      {w:'elated', pos:'adj', d:'ecstatically happy', ex:'He was elated by the good news.'},
+      {w:'frugal', pos:'adj', d:'sparing with regard to money; economical', ex:'A frugal shopper finds the best deals.'},
+      {w:'gregarious', pos:'adj', d:'fond of company; sociable', ex:'She had a gregarious personality.'},
+      {w:'hypothetical', pos:'adj', d:'based on or serving as a hypothesis', ex:'A hypothetical scenario helps planning.'},
+      {w:'impartial', pos:'adj', d:'treating all rivals fairly', ex:'Judges must be impartial.'},
+      {w:'juxtapose', pos:'verb', d:'place close together for contrasting effect', ex:'The exhibition juxtaposes modern and classical pieces.'},
+      {w:'keen', pos:'adj', d:'having or showing eagerness or enthusiasm', ex:'She had a keen interest in biology.'},
+      {w:'lucid', pos:'adj', d:'expressed clearly; easy to understand', ex:'He gave a lucid account of the incident.'},
+      {w:'meticulous', pos:'adj', d:'showing great attention to detail', ex:'Her notes were meticulous and organized.'},
+      {w:'novice', pos:'noun', d:'a person new to or inexperienced in a field', ex:'The novice painter practiced every day.'},
+      {w:'obsolete', pos:'adj', d:'out of date; no longer in use', ex:'That model is now obsolete.'},
+      {w:'pragmatic', pos:'adj', d:'dealing with things sensibly and realistically', ex:'We need a pragmatic solution.'},
+      {w:'quaint', pos:'adj', d:'attractively unusual or old-fashioned', ex:'They stayed in a quaint cottage.'},
+      {w:'resilient', pos:'adj', d:'able to recover quickly from difficulties', ex:'Children can be remarkably resilient.'},
+      {w:'scrutinize', pos:'verb', d:'examine closely and critically', ex:'Inspectors scrutinize the reports.'},
+      {w:'tenacious', pos:'adj', d:'tending to keep a firm hold of something', ex:'Her tenacious spirit helped her succeed.'},
+      {w:'ubiquitous', pos:'adj', d:'present, appearing, or found everywhere', ex:'Smartphones are ubiquitous today.'},
+      {w:'vivid', pos:'adj', d:'producing powerful feelings or strong, clear images', ex:'He gave a vivid description of the scene.'},
+      {w:'wane', pos:'verb', d:'to decrease in vigor or extent', ex:'Interest in the fad began to wane.'},
+      {w:'xenial', pos:'adj', d:'friendly to strangers or guests', ex:'The host was xenial to all visitors.'},
+      {w:'yearn', pos:'verb', d:'to desire strongly; to long for', ex:'She yearned for a quiet life.'},
+      {w:'zeal', pos:'noun', d:'great energy or enthusiasm', ex:'He approached the project with zeal.'}
+    ];
+
+    // ---------- Helpers ----------
+    function daysSinceEpoch(date = new Date()){
+      const msPerDay = 24*60*60*1000;
+      const d = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+      return Math.floor(d / msPerDay);
+    }
+
+    function pickTodaysWords(){
+      // Deterministic pick: choose a starting index by day count, then take 5 words
+      const idx = daysSinceEpoch() % WORD_BANK.length;
+      const words = [];
+      for(let i=0;i<5;i++) words.push( WORD_BANK[(idx + i) % WORD_BANK.length] );
+      return words;
+    }
+
+    // ---------- Persistence ----------
+    const STORAGE_KEY = 'lucky-learning:data:v1';
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {name:'Lakshmi', history:{}};
+      }catch(e){return {name:'Lakshmi', history:{}}}
+    }
+    function saveState(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+    let STATE = loadState();
+
+    // ---------- UI ----------
+    const wordsGrid = document.getElementById('wordsGrid');
+    const dateBadge = document.getElementById('dateBadge');
+    const progressBadge = document.getElementById('progressBadge');
+    const dayLabel = document.getElementById('dayLabel');
+
+    function render(){
+      const today = new Date();
+      const dayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0,10);
+      dateBadge.textContent = today.toLocaleDateString();
+      dayLabel.textContent = dayKey;
+
+      const todaysWords = pickTodaysWords();
+      const learnedToday = (STATE.history[dayKey] && STATE.history[dayKey].learned) || [];
+      wordsGrid.innerHTML = '';
+      todaysWords.forEach((w, i)=>{
+        const learned = learnedToday.includes(w.w);
+        const el = document.createElement('div'); el.className='word-card';
+        el.innerHTML = `
+          <div>
+            <div class="word">${w.w}</div>
+            <div class="pos">${w.pos}</div>
+            <div class="def">${w.d}</div>
+            <div class="example">"${w.ex}"</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+            <div class="muted">${learned ? 'Marked learned' : ''}</div>
+            <div style="display:flex;gap:8px">
+              <button class="small" data-action="speak" data-word="${w.w}">🔊</button>
+              <button class="small ghost" data-action="example">Use</button>
+              <button class="small" data-action="toggle" data-word="${w.w}">${learned ? 'Unmark' : 'Learned'}</button>
+            </div>
+          </div>
+        `;
+        wordsGrid.appendChild(el);
+      });
+
+      // progress
+      const totalLearned = Object.values(STATE.history).reduce((acc,day)=>acc + (day.learned?day.learned.length:0),0);
+      const todayLearned = (STATE.history[dayKey] && STATE.history[dayKey].learned) ? STATE.history[dayKey].learned.length : 0;
+      progressBadge.textContent = `${todayLearned}/5 learned (total ${totalLearned})`;
+
+      // attach handlers
+      document.querySelectorAll('[data-action]').forEach(btn=>{
+        btn.onclick = ()=>{
+          const act=btn.dataset.action; const word = btn.dataset.word;
+          if(act==='toggle') toggleLearn(word);
+          if(act==='speak') speakText(btn.dataset.word);
+          if(act==='example') alert('Example: "'+WORD_BANK.find(x=>x.w===btn.dataset.word).ex+'"');
+        }
+      });
+
+      // populate name
+      document.getElementById('nameInput').value = STATE.name || 'Lakshmi';
+    }
+
+    function toggleLearn(word){
+      const today = new Date();
+      const dayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString().slice(0,10);
+      if(!STATE.history[dayKey]) STATE.history[dayKey] = {learned:[]};
+      const list = STATE.history[dayKey].learned;
+      const idx = list.indexOf(word);
+      if(idx===-1) list.push(word); else list.splice(idx,1);
+      saveState(STATE); render();
+    }
+
+    function speakText(text){
+      if('speechSynthesis' in window){
+        const ut = new SpeechSynthesisUtterance(text);
+        speechSynthesis.cancel(); speechSynthesis.speak(ut);
+      }else alert('Speech synthesis not supported in this browser.');
+    }
+
+    // ---------- Quiz ----------
+    document.getElementById('quizBtn').onclick = ()=>{
+      const todays = pickTodaysWords();
+      const sample = todays[Math.floor(Math.random()*todays.length)];
+      // prepare choices
+      const choices = [sample.d];
+      while(choices.length<4){
+        const r = WORD_BANK[Math.floor(Math.random()*WORD_BANK.length)].d;
+        if(!choices.includes(r)) choices.push(r);
+      }
+      // shuffle
+      for(let i=choices.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]]}
+      const answer = prompt('Which definition matches: '+sample.w+'\n\nChoices:\n1. '+choices[0]+'\n2. '+choices[1]+'\n3. '+choices[2]+'\n4. '+choices[3]+'\n\nEnter 1-4');
+      const idx = parseInt(answer)-1;
+      if(idx>=0 && choices[idx]===sample.d) alert('Correct!'); else alert('Not quite. The right answer was:\n'+sample.d);
+    }
+
+    // ---------- Review ----------
+    document.getElementById('reviewBtn').onclick = ()=>{
+      const keys = Object.keys(STATE.history).sort().reverse();
+      if(keys.length===0) return alert('No history yet — start learning!');
+      const out = keys.slice(0,7).map(k=>`${k}: ${STATE.history[k].learned ? STATE.history[k].learned.join(', ') : ''}`).join('\n');
+      alert('Recent days:\n'+out);
+    }
+
+    // ---------- Reset ----------
+    document.getElementById('resetBtn').onclick = ()=>{
+      if(confirm('Reset all progress?')){ STATE = {name:STATE.name || 'Lakshmi', history:{}}; saveState(STATE); render(); }
+    }
+
+    // ---------- Name save ----------
+    document.getElementById('saveName').onclick = ()=>{
+      const v = document.getElementById('nameInput').value.trim() || 'Lakshmi';
+      STATE.name = v; saveState(STATE); alert('Saved name: '+v);
+      document.title = `Lucky Learning — ${v}`;
+    }
+
+    // ---------- Service worker (dynamically created) ----------
+    // We'll create a blob URL for the worker so this single-file app can be saved as-is.
+    const swCode = `
+      const CACHE = 'lucky-learning-cache-v1';
+      const PRECACHE = [''];
+      self.addEventListener('install', e=>{
+        self.skipWaiting();
+        e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PRECACHE)));
+      });
+      self.addEventListener('activate', e=>{self.clients.claim();});
+      self.addEventListener('fetch', e=>{
+        e.respondWith(caches.match(e.request).then(r=>r || fetch(e.request).then(resp=>{
+          // try to cache GET requests
+          if(e.request.method==='GET' && resp && resp.type!=='opaque'){
+            caches.open(CACHE).then(c=>c.put(e.request, resp.clone()));
+          }
+          return resp;
+        })).catch(()=>caches.match('')));
+      });
+    `;
+    const swBlob = new Blob([swCode],{type:'application/javascript'});
+    const swUrl = URL.createObjectURL(swBlob);
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register(swUrl).then(()=>console.log('Service worker registered'))
+      .catch(e=>console.warn('SW failed',e));
+    }
+
+    // ---------- Manifest (dynamically created) ----------
+    const svgIcon = `<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192'><rect rx='32' width='100%' height='100%' fill='%23f77f9b'/><text x='50%' y='54%' font-size='64' text-anchor='middle' font-family='Verdana' dy='.35em' fill='white'>LL</text></svg>`;
+    const iconData = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgIcon);
+    const manifest = {
+      name: 'Lucky Learning',
+      short_name: 'LuckyLearn',
+      description: '5 new words every day — personalised for Lakshmi',
+      start_url: '.',
+      display: 'standalone',
+      background_color:'#fffaf6',
+      theme_color:'#f7a8b8',
+      icons:[{src:iconData,sizes:'192x192',type:'image/svg+xml'}]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+    const manifestURL = URL.createObjectURL(manifestBlob);
+    const link = document.createElement('link'); link.rel='manifest'; link.href = manifestURL; document.head.appendChild(link);
+
+    // ---------- Install prompt hint ----------
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e)=>{
+      e.preventDefault(); deferredPrompt = e; // store it for a custom install button if desired
+      // show a subtle hint
+      console.log('Install prompt captured');
+    });
+
+    // ---------- Init ----------
+    render();
+
+  </script>
+</body>
+</html>
